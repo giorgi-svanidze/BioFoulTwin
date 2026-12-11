@@ -215,6 +215,16 @@ def apply_styles():
 
 def sidebar_brand():
 
+    from pathlib import Path
+
+    logo = (
+        Path(__file__).resolve().parents[1]
+        / "assets" / "logo.svg"
+    )
+
+    st.sidebar.image(str(logo), width=55)
+
+
     st.sidebar.html("""
     <div class="bio-brand">
         <div class="bio-brand-title">

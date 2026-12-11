@@ -11,6 +11,11 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+
+from app.unit_page import render_unit
+from app.prediction_page import render_prediction
+from app.research_page import render_research
+
 from app.home import render_home
 from app.fleet_page import render_fleet
 from app.styles import apply_styles, sidebar_brand
@@ -95,7 +100,7 @@ st.sidebar.markdown("""
 """, unsafe_allow_html=True)
 
 st.sidebar.caption(
-    "Giorgi Svanidze | BioFoulTwin v0.2"
+    "Giorgi Svanidze | BioFoulTwin v0.3"
 )
 
 st.markdown(
@@ -126,272 +131,13 @@ elif page == "Fleet Overview":
 
 elif page == "Unit Analysis":
 
-    unit = st.selectbox(
-        "Select RO unit",
-        sorted(fleet["unit_id"].unique())
-    )
+    render_unit(fleet)
 
-    group = fleet[
-        fleet["unit_id"] == unit
-    ].sort_values("day")
-
-    early = group.loc[
-        group["cusum_alert"], "day"
-    ]
-
-    conventional = group.loc[
-        group["conventional_alert"], "day"
-    ]
-
-    early_day = (
-        early.min()
-        if not early.empty else None
-    )
-
-    conventional_day = (
-        conventional.min()
-        if not conventional.empty else None
-    )
-
-    a, b, c = st.columns(3)
-
-    a.metric(
-        "CUSUM alert day",
-        early_day if early_day is not None
-        else "None"
-    )
-
-    b.metric(
-        "Conventional alert day",
-        conventional_day
-        if conventional_day is not None
-        else "None"
-    )
-
-    lead = (
-        conventional_day - early_day
-        if early_day is not None
-        and conventional_day is not None
-        else None
-    )
-
-    c.metric(
-        "Detection lead time",
-        f"{lead} days"
-        if lead is not None else "Unknown"
-    )
-
-    signals = [
-        ("normalized_flux", "Normalized flux", 0.90),
-        ("relative_channel_dp",
-         "Relative channel pressure drop", 1.15),
-        ("flux_cusum", "Flux CUSUM", 0.10),
-        ("pressure_cusum", "Pressure CUSUM", 0.20)
-    ]
-
-    for column, title, limit in signals:
-
-        fig = px.line(
-            group,
-            x="day",
-            y=column,
-            title=title
-        )
-
-        fig.add_hline(
-            y=limit,
-            line_dash="dash",
-            line_color="red"
-        )
-
-        if early_day is not None:
-
-            fig.add_vline(
-                x=int(early_day),
-                line_color="orange",
-                line_dash="dash"
-            )
-
-        if conventional_day is not None:
-
-            fig.add_vline(
-                x=int(conventional_day),
-                line_color="red",
-                line_dash="dot"
-            )
-
-        fig.update_layout(height=320)
-
-        st.plotly_chart(
-            fig,
-            use_container_width=True
-        )
-
-    st.warning(
-        "Sensor deterioration does not uniquely "
-        "identify biofouling. Scaling, blockage "
-        "and sensor faults can produce similar signals."
-    )
-
-
-# ------------------------------------------
-# PAGE 3: PREDICTIVE TWIN
-# ------------------------------------------
 
 elif page == "Predictive Twin":
 
-    unit = st.selectbox(
-        "RO unit",
-        sorted(fleet["unit_id"].unique())
-    )
+    render_prediction(fleet)
 
-    model = st.radio(
-        "Forecasting model",
-        ["Original Twin", "Adaptive Twin"],
-        horizontal=True
-    )
-
-    day = st.slider(
-        "Forecast origin",
-        10, 149, 20
-    )
-
-    horizon = st.slider(
-        "Forecast horizon (days)",
-        7, 30, 30
-    )
-
-    group = fleet[
-        fleet["unit_id"] == unit
-    ]
-
-    try:
-
-        if model == "Adaptive Twin":
-
-            history, forecast, info = adaptive_forecast(
-                group,
-                current_day=day,
-                horizon=horizon
-            )
-
-        else:
-
-            history, forecast, info = forecast_unit(
-                group,
-                current_day=day,
-                horizon=horizon
-            )
-
-        prediction = info["predicted_threshold_day"]
-
-        if pd.notna(prediction):
-
-            st.metric(
-                "Predicted threshold crossing",
-                f"Day {int(prediction)}",
-                f"{int(prediction - day)} days from origin",
-                delta_color="off"
-            )
-
-        else:
-
-            st.info(
-                "No threshold crossing predicted "
-                "within the forecast horizon."
-            )
-
-        held_out = group[
-            (group["day"] > day)
-            & (group["day"] <= day + horizon)
-        ]
-
-        reveal = st.checkbox(
-            "Show held-out simulated observations",
-            value=True
-        )
-
-        signals = [
-            ("normalized_flux", 0.90),
-            ("relative_channel_dp", 1.15)
-        ]
-
-        for column, limit in signals:
-
-            fig = go.Figure()
-
-            fig.add_scatter(
-                x=history["day"],
-                y=history[column],
-                name="Observed history",
-                line=dict(color="#2563EB")
-            )
-
-            fig.add_scatter(
-                x=forecast["day"],
-                y=forecast[column],
-                name="Model forecast",
-                line=dict(
-                    color="#0D9488",
-                    dash="dash"
-                )
-            )
-
-            if reveal:
-
-                fig.add_scatter(
-                    x=held_out["day"],
-                    y=held_out[column],
-                    name="Held-out observations",
-                    line=dict(color="#94A3B8")
-                )
-
-            fig.add_hline(
-                y=limit,
-                line_dash="dot",
-                line_color="red"
-            )
-
-            fig.add_vline(
-                x=day,
-                line_dash="dash"
-            )
-
-            fig.update_layout(
-                title=column.replace("_", " ").title(),
-                xaxis_title="Operating day"
-            )
-
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
-
-        with st.expander("Fitted model parameters"):
-            st.json({
-                key: (
-                    float(value)
-                    if pd.notna(value) else None
-                )
-                for key, value in info.items()
-            })
-
-    except (ValueError, RuntimeError) as error:
-
-        st.error(
-            f"Forecast unavailable: {error}"
-        )
-
-    st.warning(
-        "Experimental conditional forecasts. "
-        "Uncertainty intervals are not yet calibrated. "
-        "Do not use for actual industrial cleaning decisions."
-    )
-
-
-# ------------------------------------------
-# PAGE 4: CIP OPTIMIZER
-# ------------------------------------------
 
 elif page == "CIP Optimizer":
 
@@ -605,54 +351,8 @@ elif page == "CIP Optimizer":
 
 elif page == "Model Evaluation":
 
-    st.subheader("Anomaly detection benchmark")
+    render_research()
 
-    files = [
-        (
-            "ml_model_comparison.csv",
-            "Detection performance"
-        ),
-        (
-            "ml_scenario_comparison.csv",
-            "Alarm rates by scenario"
-        ),
-        (
-            "adaptive_forecast_comparison.csv",
-            "Forecasting performance"
-        )
-    ]
-
-    for filename, title in files:
-
-        st.markdown(f"### {title}")
-
-        if (DATA / filename).exists():
-
-            results = load_csv(filename)
-
-            st.dataframe(
-                results,
-                use_container_width=True,
-                hide_index=True
-            )
-
-        else:
-
-            st.info(
-                f"Generate {filename} "
-                "using the evaluation scripts."
-            )
-
-    st.warning(
-        "All evaluations are synthetic. "
-        "Anomaly detection and biofouling-specific "
-        "classification are different objectives."
-    )
-
-
-# ------------------------------------------
-# PAGE 6: METHODOLOGY
-# ------------------------------------------
 
 elif page == "Methodology":
 
