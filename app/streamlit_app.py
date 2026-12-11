@@ -11,6 +11,8 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from app.home import render_home
+from app.fleet_page import render_fleet
 from app.styles import apply_styles, sidebar_brand
 
 from src.diagnostics import diagnose
@@ -68,32 +70,32 @@ fleet["operating_status"] = fleet.apply(
 
 sidebar_brand()
 
-st.sidebar.caption(
-    "RO membrane operations intelligence"
-)
-
-page = st.sidebar.selectbox(
-    "Navigation",
+page = st.sidebar.radio(
+    "Workspace",
     [
+        "Project Home",
         "Fleet Overview",
         "Unit Analysis",
         "Predictive Twin",
         "CIP Optimizer",
         "Model Evaluation",
         "Methodology"
-    ]
+    ],
+    label_visibility="collapsed"
 )
 
 st.sidebar.divider()
 
-st.sidebar.info(
-    "SIMULATION MODE\n\n"
-    "All operating data are synthetic. "
-    "Not connected to a real industrial plant."
-)
+st.sidebar.markdown("""
+<div class="bio-disclaimer">
+    <strong>Research prototype</strong><br>
+    Synthetic operating data only.
+    Not connected to a real industrial plant.
+</div>
+""", unsafe_allow_html=True)
 
 st.sidebar.caption(
-    "Developed by Giorgi Svanidze"
+    "Giorgi Svanidze | BioFoulTwin v0.2"
 )
 
 st.markdown(
@@ -113,136 +115,14 @@ st.caption(
 # PAGE 1: FLEET OVERVIEW
 # ------------------------------------------
 
-if page == "Fleet Overview":
+if page == "Project Home":
 
-    day = st.slider(
-        "Operating day",
-        0, 179, 30
-    )
+    render_home()
 
-    current = fleet[
-        fleet["day"] == day
-    ].copy()
+elif page == "Fleet Overview":
 
-    a, b, c, d = st.columns(4)
+    render_fleet(fleet)
 
-    a.metric(
-        "RO units",
-        current["unit_id"].nunique()
-    )
-
-    b.metric(
-        "Average normalized flux",
-        f"{current['normalized_flux'].mean():.1%}"
-    )
-
-    c.metric(
-        "Units requiring investigation",
-        int(current["cusum_alert"].sum())
-    )
-
-    d.metric(
-        "Conventional threshold exceeded",
-        int(current["conventional_alert"].sum())
-    )
-
-    st.subheader("Fleet status")
-
-    colors = {
-        "Normal": "#15803D",
-        "Investigate": "#B45309",
-        "Fouling-consistent anomaly": "#C2410C",
-        "Threshold exceeded": "#B91C1C"
-    }
-
-    cols = st.columns(5)
-
-    for i, (_, row) in enumerate(
-        current.iterrows()
-    ):
-
-        with cols[i % 5]:
-
-            state = row["operating_status"]
-            color = colors[state]
-
-            st.markdown(
-                f"""
-                <div style="
-                    border:1px solid #CBD5E1;
-                    border-left:5px solid {color};
-                    border-radius:8px;
-                    padding:12px;
-                    margin-bottom:12px;
-                    background:white;
-                ">
-                <strong style="color:#102331">
-                {row['unit_id']}
-                </strong><br>
-                <span style="
-                    color:{color};
-                    font-size:12px;
-                ">{state}</span><br>
-                <span style="
-                    color:#102331;
-                    font-size:20px;
-                ">
-                {row['normalized_flux']:.1%}
-                </span>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-    history = fleet[
-        fleet["day"] <= day
-    ]
-
-    st.subheader("Fleet performance history")
-
-    fig = px.line(
-        history,
-        x="day",
-        y="normalized_flux",
-        color="unit_id",
-        labels={
-            "day": "Operating day",
-            "normalized_flux": "Normalized flux"
-        }
-    )
-
-    fig.add_hline(
-        y=0.90,
-        line_dash="dash",
-        line_color="red"
-    )
-
-    fig.update_layout(
-        legend_title="RO unit"
-    )
-
-    st.plotly_chart(
-        fig, use_container_width=True
-    )
-
-    st.subheader("Unit operating records")
-
-    st.dataframe(
-        current[[
-            "unit_id",
-            "normalized_flux",
-            "relative_channel_dp",
-            "temperature_c",
-            "operating_status"
-        ]],
-        use_container_width=True,
-        hide_index=True
-    )
-
-
-# ------------------------------------------
-# PAGE 2: UNIT ANALYSIS
-# ------------------------------------------
 
 elif page == "Unit Analysis":
 
