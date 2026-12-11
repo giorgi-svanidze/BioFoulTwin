@@ -4,6 +4,11 @@
 
 # BioFoulTwin
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-BioFoulTwin-0D9488?style=for-the-badge)](https://biofoultwin.streamlit.app/)
+
+[![Tests](https://github.com/giorgi-svanidze/BioFoulTwin/actions/workflows/tests.yml/badge.svg)](https://github.com/giorgi-svanidze/BioFoulTwin/actions)
+
+
 A computational exploration of membrane biofouling,
 early-warning detection, and cleaning optimization
 in reverse osmosis systems.
