@@ -1,0 +1,4 @@
+method,true_positives,false_positives,true_negatives,false_negatives,precision,recall,false_positive_rate,timely_detection_rate,median_lead_time_days
+CUSUM,200,569,131,0,0.26007802340702213,1.0,0.8128571428571428,0.505,8.0
+Cross-signal,200,290,410,0,0.40816326530612246,1.0,0.4142857142857143,0.45,2.0
+Isolation Forest,200,545,155,0,0.2684563758389262,1.0,0.7785714285714286,0.44,10.0

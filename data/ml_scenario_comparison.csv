@@ -1,0 +1,10 @@
+scenario,CUSUM,Cross-signal,Isolation Forest
+biofouling,1.0,1.0,1.0
+channel_blockage,1.0,0.9,1.0
+correlated_sensor_drift,1.0,1.0,1.0
+flux_sensor_drift,1.0,0.0,0.98
+healthy,0.0,0.0,0.01
+imperfect_normalization,0.69,0.0,0.73
+mineral_scaling,1.0,1.0,1.0
+mixed_fouling,1.0,1.0,1.0
+pressure_sensor_drift,1.0,0.0,0.73

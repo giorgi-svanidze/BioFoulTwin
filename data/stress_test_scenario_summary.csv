@@ -1,0 +1,10 @@
+scenario,actual_fouling,generic_alert,suspected_biofouling
+biofouling,1.0,1.0,1.0
+channel_blockage,0.0,1.0,0.98
+correlated_sensor_drift,0.0,1.0,1.0
+flux_sensor_drift,0.0,1.0,0.0
+healthy,0.0,0.0,0.0
+imperfect_normalization,0.0,0.63,0.0
+mineral_scaling,0.0,1.0,0.99
+mixed_fouling,1.0,1.0,1.0
+pressure_sensor_drift,0.0,1.0,0.0
