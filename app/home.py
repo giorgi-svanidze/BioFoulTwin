@@ -39,7 +39,7 @@ def render_home():
     a, b, c, d = st.columns(4)
 
     a.metric("Virtual RO units", "20")
-    b.metric("Advanced test scenarios", "900")
+    b.metric("Synthetic stress-test cases", "900")
     c.metric("Forecasts evaluated", "560")
     d.metric("Cleaning policies tested", "101")
 

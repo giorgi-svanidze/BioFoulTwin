@@ -13,6 +13,34 @@ A computational exploration of membrane biofouling,
 early-warning detection, and cleaning optimization
 in reverse osmosis systems.
 
+
+## Application preview
+
+<table>
+  <tr>
+    <td align="center">
+      <strong>Project Home</strong><br>
+      <img src="assets/screenshots/home.png" width="100%">
+    </td>
+    <td align="center">
+      <strong>Fleet Monitoring</strong><br>
+      <img src="assets/screenshots/fleet.png" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <strong>Predictive Twin</strong><br>
+      <img src="assets/screenshots/forecast.png" width="100%">
+    </td>
+    <td align="center">
+      <strong>Cleaning Optimization</strong><br>
+      <img src="assets/screenshots/optimizer.png" width="100%">
+    </td>
+  </tr>
+</table>
+
+[Explore the interactive application](https://biofoultwin.streamlit.app/)
+
 ## Why I built this
 
 During my undergraduate research at the Singapore
