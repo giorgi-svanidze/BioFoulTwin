@@ -11,6 +11,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from app.styles import apply_styles, sidebar_brand
 
 from src.diagnostics import diagnose
 from src.digital_twin import forecast_unit
@@ -24,6 +25,8 @@ st.set_page_config(
     page_icon="🌊",
     layout="wide"
 )
+
+apply_styles()
 
 DATA = ROOT / "data"
 
@@ -63,13 +66,13 @@ fleet["operating_status"] = fleet.apply(
     status, axis=1
 )
 
-st.sidebar.title("🌊 BioFoulTwin")
+sidebar_brand()
 
 st.sidebar.caption(
     "RO membrane operations intelligence"
 )
 
-page = st.sidebar.radio(
+page = st.sidebar.selectbox(
     "Navigation",
     [
         "Fleet Overview",
@@ -91,6 +94,11 @@ st.sidebar.info(
 
 st.sidebar.caption(
     "Developed by Giorgi Svanidze"
+)
+
+st.markdown(
+    '<div class="bio-eyebrow">BIOFOULTWIN / WORKSPACE</div>',
+    unsafe_allow_html=True
 )
 
 st.title(page)
