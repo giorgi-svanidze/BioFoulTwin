@@ -1,30 +1,49 @@
-"""CUSUM early-warning detection for synthetic RO data.
+"""CUSUM early-warning detection for RO membrane fouling.
 
-Initial demonstration settings.
-Control limits require independent calibration and testing.
+Initial proof-of-concept detector.
+Thresholds are illustrative and require calibration.
 """
 
 import numpy as np
 import pandas as pd
 
 
-def cusum(values, k=0.5, h=8.0):
-    """Calculate one-sided cumulative sum scores."""
+def cusum(values, baseline=1.0, k=0.005,
+          direction="down"):
+    """Calculate one-sided cumulative deviations."""
 
+    if direction not in ("up", "down"):
+        raise ValueError("Direction must be up or down.")
+
+    values = np.asarray(values, dtype=float)
     scores = np.zeros(len(values))
     cumulative = 0.0
 
     for i, value in enumerate(values):
-        cumulative = max(0.0, cumulative + value - k)
+
+        if direction == "down":
+            deviation = baseline - value
+        else:
+            deviation = value - baseline
+
+        cumulative = max(
+            0.0,
+            cumulative + deviation - k
+        )
+
         scores[i] = cumulative
 
-    alerts = scores > h
-
-    return scores, alerts
+    return scores
 
 
-def detect_fouling(df, k=0.5, h=8.0):
-    """Monitor individual RO units."""
+def detect_fouling(
+    df,
+    flux_k=0.005,
+    flux_h=0.05,
+    pressure_k=0.02,
+    pressure_h=0.10
+):
+    """Apply CUSUM and conventional threshold detection."""
 
     results = []
 
@@ -32,79 +51,87 @@ def detect_fouling(df, k=0.5, h=8.0):
 
         group = group.sort_values("day").copy()
 
-        # Known clean operating references
-        flux_reference = 1.0
-        dp_reference = 1.0
-
-        # Noise assumptions from synthetic generator
-        flux_sigma = 0.005
-
-        dp_sigma = (
-            0.005
-            / group["baseline_channel_dp_bar"].iloc[0]
+        group["flux_cusum"] = cusum(
+            group["normalized_flux"],
+            k=flux_k,
+            direction="down"
         )
 
-        # Positive values represent deterioration
-        flux_deviation = (
-            flux_reference - group["normalized_flux"]
-        ) / flux_sigma
-
-        dp_deviation = (
-            group["relative_channel_dp"] - dp_reference
-        ) / dp_sigma
-
-        flux_score, flux_alert = cusum(
-            flux_deviation.to_numpy(), k, h
+        group["pressure_cusum"] = cusum(
+            group["relative_channel_dp"],
+            k=pressure_k,
+            direction="up"
         )
 
-        dp_score, dp_alert = cusum(
-            dp_deviation.to_numpy(), k, h
-        )
-
-        group["flux_cusum"] = flux_score
-        group["dp_cusum"] = dp_score
-
-        group["early_warning"] = flux_alert | dp_alert
-
-        # Conventional benchmark
+        # Conventional cleaning benchmarks
         group["conventional_alert"] = (
             (group["normalized_flux"] <= 0.90)
-            | (group["relative_channel_dp"] >= 1.15)
+            |
+            (group["relative_channel_dp"] >= 1.15)
+        )
+
+        # Statistical early-warning detection
+        group["cusum_alert"] = (
+            (group["flux_cusum"] > flux_h)
+            |
+            (group["pressure_cusum"] > pressure_h)
+        )
+
+        group["status"] = np.select(
+            [
+                group["conventional_alert"],
+                group["cusum_alert"]
+            ],
+            [
+                "Critical",
+                "Early Warning"
+            ],
+            default="Normal"
         )
 
         results.append(group)
 
-    return pd.concat(results, ignore_index=True)
+    return pd.concat(
+        results,
+        ignore_index=True
+    )
+
+
+def first_alert_day(group, column):
+    """Return the first alert day, if an alert exists."""
+
+    alerts = group.loc[group[column], "day"]
+
+    if alerts.empty:
+        return np.nan
+
+    return alerts.min()
 
 
 def summarize_alerts(df):
-    """Compare first alert dates for each RO unit."""
+    """Compare statistical and conventional alert timing."""
 
     summary = []
 
     for unit, group in df.groupby("unit_id"):
 
-        early = group.loc[
-            group["early_warning"], "day"
-        ]
-
-        conventional = group.loc[
-            group["conventional_alert"], "day"
-        ]
-
-        early_day = early.min() if len(early) else np.nan
-
-        conventional_day = (
-            conventional.min()
-            if len(conventional)
-            else np.nan
+        early_day = first_alert_day(
+            group,
+            "cusum_alert"
         )
 
-        lead_time = conventional_day - early_day
+        conventional_day = first_alert_day(
+            group,
+            "conventional_alert"
+        )
+
+        lead_time = (
+            conventional_day - early_day
+        )
 
         summary.append({
             "unit_id": unit,
-            "early_warning_day": early_day,
+            "cusum_alert_day": early_day,
             "conventional_alert_day": conventional_day,
             "lead_time_days": lead_time
         })
@@ -114,13 +141,15 @@ def summarize_alerts(df):
 
 if __name__ == "__main__":
 
-    df = pd.read_csv("data/synthetic_ro_fleet.csv")
+    df = pd.read_csv(
+        "data/synthetic_ro_fleet.csv"
+    )
 
     detected = detect_fouling(df)
     summary = summarize_alerts(detected)
 
     detected.to_csv(
-        "data/fleet_alerts.csv",
+        "data/fleet_with_alerts.csv",
         index=False
     )
 
@@ -129,40 +158,43 @@ if __name__ == "__main__":
         index=False
     )
 
+    print("\nBIOFOULTWIN | EARLY-WARNING RESULTS")
+    print("=" * 60)
+    print(summary.to_string(index=False))
+
     comparable = summary.dropna(
         subset=["lead_time_days"]
     )
 
-    print("Early-warning analysis completed.")
-    print("\nAlert summary:")
-    print(summary.to_string(index=False))
+    print("\nFLEET SUMMARY")
+    print("=" * 60)
 
-    print("\nFleet results:")
+    print(f"Total units: {len(summary)}")
 
     print(
-        "Units with early-warning alerts:",
-        summary["early_warning_day"].notna().sum()
+        "Units with CUSUM alerts: "
+        f"{summary['cusum_alert_day'].notna().sum()}"
     )
 
     print(
-        "Units crossing conventional thresholds:",
-        summary["conventional_alert_day"].notna().sum()
+        "Units crossing conventional thresholds: "
+        f"{summary['conventional_alert_day'].notna().sum()}"
     )
 
     print(
-        "Units with comparable alert dates:",
-        len(comparable)
+        "Units with earlier CUSUM alerts: "
+        f"{(comparable['lead_time_days'] > 0).sum()}"
     )
 
     print(
-        "Units detected earlier:",
-        (comparable["lead_time_days"] > 0).sum()
+        "Mean lead time: "
+        f"{comparable['lead_time_days'].mean():.2f} days"
     )
 
     print(
-        "Average comparable lead time:",
-        round(comparable["lead_time_days"].mean(), 2),
-        "days"
+        "Median lead time: "
+        f"{comparable['lead_time_days'].median():.2f} days"
     )
 
     print("\nResults saved in data/.")
+
