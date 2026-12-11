@@ -38,10 +38,10 @@ def cusum(values, baseline=1.0, k=0.005,
 
 def detect_fouling(
     df,
-    flux_k=0.005,
-    flux_h=0.05,
-    pressure_k=0.02,
-    pressure_h=0.10
+    flux_k=0.01,
+    flux_h=0.10,
+    pressure_k=0.01,
+    pressure_h=0.20
 ):
     """Apply CUSUM and conventional threshold detection."""
 

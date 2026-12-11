@@ -63,7 +63,7 @@ axes[2].plot(
 )
 
 axes[2].axhline(
-    0.05,
+    0.10,
     color="red",
     linestyle="--"
 )
@@ -77,7 +77,7 @@ axes[3].plot(
 )
 
 axes[3].axhline(
-    0.10,
+    0.20,
     color="red",
     linestyle="--"
 )
